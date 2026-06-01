@@ -1,0 +1,44 @@
+I have an ECommerce Platform (React + TypeScript frontend, Express + Drizzle ORM backend).
+
+## Current State
+- Admin products page (`src/pages/admin/products.tsx`) has a text field `imageUrl` where admin pastes a URL
+- The `productsTable` schema has `imageUrl: text("image_url")`
+- Backend route `POST /admin/products` and `PATCH /admin/products/:id` accept `imageUrl` as a string
+
+## Change 1 — Replace Image URL field with actual File Upload
+
+In `artifacts/luxe-store/src/pages/admin/products.tsx`:
+- Remove the `<Input>` for `imageUrl`
+- Add a file input (`<input type="file" accept="image/*">`) with a preview thumbnail
+- On file select, upload the image to the backend via `POST /admin/upload` (multipart/form-data)
+- The upload endpoint must return `{ url: string }` — store that URL in `form.imageUrl`
+- Show a preview of the selected/existing image below the file input
+- Keep the `imageUrl` string in the form state (the upload just fills it automatically)
+
+In `artifacts/api-server/src/routes/`:
+- Create a new file `upload.ts` with a `POST /upload` route
+- Use `multer` (with `memoryStorage`) to receive the image
+- Save the file to `public/uploads/` with a unique filename (use `crypto.randomUUID()`)
+- Return `{ url: "/uploads/<filename>" }`
+- Register this route in `src/routes/index.ts`
+- Serve `public/uploads/` as static files in `src/app.ts`
+
+## Change 2 — Export Users and Products to Excel
+
+In `artifacts/luxe-store/src/pages/admin/users.tsx`:
+- Add an "Export Excel" button next to the page title
+- On click, fetch the full users list and export it as `users.xlsx` with columns:
+  `ID | Full Name | Email | Role | Orders | Total Spent | Created At`
+
+In `artifacts/luxe-store/src/pages/admin/products.tsx`:
+- Add an "Export Excel" button next to "Add Product"
+- On click, export current filtered products list as `products.xlsx` with columns:
+  `ID | Name | Category | Price | Original Price | Stock | Featured | Created At`
+
+For Excel export use the `xlsx` (SheetJS) library (`import * as XLSX from "xlsx"`) — it is already available as a dependency. No backend changes needed for export; do it client-side from the already-fetched data.
+
+## Constraints
+- Keep all existing functionality intact
+- Use the existing shadcn/ui component style for buttons and layout
+- The upload endpoint does NOT require authentication (or use the existing `requireAdmin` middleware — your choice)
+- TypeScript strict — no `any` unless already present in the file

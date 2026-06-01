@@ -1,0 +1,1 @@
+- [Luxe Store architecture](luxe-store-arch.md) — key gotchas: no setBaseUrl, decimal-as-string, typecheck:libs order, Express 5 wildcards

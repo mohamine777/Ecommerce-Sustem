@@ -1,0 +1,761 @@
+Build a complete full-stack E-Commerce web application from scratch with the following 
+specifications. Everything must work perfectly with XAMPP and PHP.
+
+---
+
+## 🛠️ Tech Stack:
+- Frontend: HTML5, CSS3, Vanilla JavaScript (ES6+)
+- Backend: PHP 8+
+- Database: MySQL via XAMPP
+- Server: Apache via XAMPP (localhost)
+- Authentication: JWT implemented in PHP (no external library needed)
+- No Node.js, no React, no TypeScript — pure PHP and vanilla JS only
+
+---
+
+## 🗄️ Database: MySQL via XAMPP (phpMyAdmin)
+
+Create file: db/schema.sql
+
+```sql
+CREATE DATABASE IF NOT EXISTS ecommerce_db;
+USE ecommerce_db;
+
+CREATE TABLE users (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  full_name VARCHAR(255) NOT NULL,
+  email VARCHAR(255) NOT NULL UNIQUE,
+  password_hash VARCHAR(255) NOT NULL,
+  profile_photo VARCHAR(255) DEFAULT NULL,
+  role ENUM('user', 'admin') DEFAULT 'user',
+  must_change_password TINYINT(1) DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  is_deleted TINYINT(1) DEFAULT 0
+);
+
+CREATE TABLE categories (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL UNIQUE,
+  description TEXT,
+  image_url VARCHAR(255),
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE products (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  price DECIMAL(10,2) NOT NULL,
+  original_price DECIMAL(10,2) DEFAULT NULL,
+  stock INT DEFAULT 0,
+  image_url VARCHAR(255) DEFAULT NULL,
+  category_id INT DEFAULT NULL,
+  is_featured TINYINT(1) DEFAULT 0,
+  is_deleted TINYINT(1) DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL
+);
+
+CREATE TABLE cart (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  product_id INT NOT NULL,
+  quantity INT DEFAULT 1,
+  added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+CREATE TABLE orders (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  total DECIMAL(10,2) NOT NULL,
+  subtotal DECIMAL(10,2) NOT NULL,
+  discount DECIMAL(10,2) DEFAULT 0,
+  coupon_code VARCHAR(100) DEFAULT NULL,
+  status ENUM('Pending','Processing','Shipped','Delivered','Cancelled') DEFAULT 'Pending',
+  payment_method ENUM('cash','card') DEFAULT 'cash',
+  payment_status ENUM('Pending','Paid','Refunded') DEFAULT 'Pending',
+  shipping_address TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE order_items (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  order_id INT NOT NULL,
+  product_id INT NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  price DECIMAL(10,2) NOT NULL,
+  quantity INT NOT NULL,
+  image_url VARCHAR(255),
+  FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE RESTRICT
+);
+
+CREATE TABLE reviews (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  product_id INT NOT NULL,
+  rating INT NOT NULL CHECK (rating BETWEEN 1 AND 5),
+  comment TEXT,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY unique_review (user_id, product_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+CREATE TABLE wishlist (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  product_id INT NOT NULL,
+  added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY unique_wishlist (user_id, product_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
+);
+
+CREATE TABLE coupons (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  code VARCHAR(100) NOT NULL UNIQUE,
+  discount_percent INT NOT NULL,
+  max_uses INT DEFAULT 100,
+  used_count INT DEFAULT 0,
+  expires_at TIMESTAMP NULL,
+  is_active TINYINT(1) DEFAULT 1,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE notifications (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  role ENUM('user','admin') NOT NULL,
+  message TEXT NOT NULL,
+  is_read TINYINT(1) DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- Default admin (password: admin123456)
+INSERT INTO users (full_name, email, password_hash, role, must_change_password)
+VALUES ('Admin', 'admin@luxe.com', '$2y$10$TKh8H1.PfQx37YgCzwiKb.KjNyWgaHb9cbcoQgdIVFlYg7B77bqiW', 'admin', 0);
+```
+
+---
+
+## 📁 Project Structure:
+
+Place everything inside: C:/xampp/htdocs/ecommerce/
+
+ecommerce/
+├── db/
+│   └── schema.sql
+├── backend/
+│   ├── config/
+│   │   └── db.php
+│   ├── helpers/
+│   │   ├── jwt.php
+│   │   ├── response.php
+│   │   └── upload.php
+│   ├── middleware/
+│   │   ├── auth.php
+│   │   └── cors.php
+│   └── api/
+│       ├── auth/
+│       │   ├── login.php
+│       │   ├── signup.php
+│       │   └── force-change-password.php
+│       ├── products/
+│       │   ├── index.php
+│       │   └── single.php
+│       ├── categories/
+│       │   └── index.php
+│       ├── cart/
+│       │   └── index.php
+│       ├── orders/
+│       │   └── index.php
+│       ├── reviews/
+│       │   └── index.php
+│       ├── wishlist/
+│       │   └── index.php
+│       ├── coupons/
+│       │   └── validate.php
+│       ├── notifications/
+│       │   └── index.php
+│       └── admin/
+│           ├── products/
+│           │   ├── index.php
+│           │   └── import.php
+│           ├── categories/
+│           │   └── index.php
+│           ├── users/
+│           │   ├── index.php
+│           │   └── create.php
+│           ├── orders/
+│           │   └── index.php
+│           ├── coupons/
+│           │   └── index.php
+│           └── analytics/
+│               └── index.php
+├── uploads/
+│   ├── products/
+│   └── profiles/
+└── frontend/
+    ├── css/
+    │   ├── style.css
+    │   └── rtl.css
+    ├── js/
+    │   ├── api.js
+    │   ├── auth.js
+    │   ├── cart.js
+    │   ├── wishlist.js
+    │   ├── notifications.js
+    │   └── admin.js
+    ├── assets/
+    │   └── default.jpg
+    ├── index.html
+    ├── products.html
+    ├── product.html
+    ├── cart.html
+    ├── wishlist.html
+    ├── login.html
+    ├── signup.html
+    ├── profile.html
+    └── admin/
+        ├── login.html
+        ├── dashboard.html
+        ├── products.html
+        ├── categories.html
+        ├── users.html
+        ├── orders.html
+        └── coupons.html
+
+---
+
+## ⚙️ Backend PHP Files:
+
+### backend/config/db.php:
+```php
+<?php
+$host = 'localhost';
+$port = '3306';
+$dbname = 'ecommerce_db';
+$username = 'root';
+$password = '';
+
+try {
+    $pdo = new PDO(
+        "mysql:host=$host;port=$port;dbname=$dbname;charset=utf8mb4",
+        $username,
+        $password,
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]
+    );
+} catch (PDOException $e) {
+    http_response_code(500);
+    echo json_encode(['success' => false, 'message' => 'Database connection failed']);
+    exit;
+}
+```
+
+### backend/helpers/cors.php:
+```php
+<?php
+header('Access-Control-Allow-Origin: *');
+header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
+header('Access-Control-Allow-Headers: Content-Type, Authorization');
+header('Content-Type: application/json');
+if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
+    http_response_code(200);
+    exit;
+}
+```
+
+### backend/helpers/response.php:
+```php
+<?php
+function success($data = [], $code = 200) {
+    http_response_code($code);
+    echo json_encode(['success' => true, 'data' => $data]);
+    exit;
+}
+function error($message, $code = 400) {
+    http_response_code($code);
+    echo json_encode(['success' => false, 'message' => $message]);
+    exit;
+}
+```
+
+### backend/helpers/jwt.php:
+Implement JWT encode and decode using HMAC SHA256 without external library:
+```php
+<?php
+define('JWT_SECRET', 'luxe_super_secret_jwt_key_change_in_production');
+define('JWT_EXPIRY', 7 * 24 * 60 * 60); // 7 days
+
+function jwt_encode($payload) {
+    $header = base64url_encode(json_encode(['alg' => 'HS256', 'typ' => 'JWT']));
+    $payload['exp'] = time() + JWT_EXPIRY;
+    $payload = base64url_encode(json_encode($payload));
+    $signature = base64url_encode(hash_hmac('sha256', "$header.$payload", JWT_SECRET, true));
+    return "$header.$payload.$signature";
+}
+
+function jwt_decode($token) {
+    $parts = explode('.', $token);
+    if (count($parts) !== 3) return null;
+    [$header, $payload, $signature] = $parts;
+    $valid = base64url_encode(hash_hmac('sha256', "$header.$payload", JWT_SECRET, true));
+    if (!hash_equals($valid, $signature)) return null;
+    $data = json_decode(base64url_decode($payload), true);
+    if (!$data || $data['exp'] < time()) return null;
+    return $data;
+}
+
+function base64url_encode($data) {
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+}
+function base64url_decode($data) {
+    return base64_decode(strtr($data, '-_', '+/') . str_repeat('=', 3 - (3 + strlen($data)) % 4));
+}
+```
+
+### backend/middleware/auth.php:
+```php
+<?php
+require_once __DIR__ . '/../helpers/jwt.php';
+
+function get_auth_user() {
+    $headers = getallheaders();
+    $auth = $headers['Authorization'] ?? $headers['authorization'] ?? '';
+    if (!str_starts_with($auth, 'Bearer ')) return null;
+    $token = substr($auth, 7);
+    return jwt_decode($token);
+}
+
+function require_auth() {
+    $user = get_auth_user();
+    if (!$user) {
+        http_response_code(401);
+        echo json_encode(['success' => false, 'message' => 'Unauthorized']);
+        exit;
+    }
+    return $user;
+}
+
+function require_admin() {
+    $user = require_auth();
+    if ($user['role'] !== 'admin') {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Forbidden']);
+        exit;
+    }
+    return $user;
+}
+```
+
+### Every API PHP file must follow this structure:
+```php
+<?php
+require_once '../../../helpers/cors.php';
+require_once '../../../helpers/response.php';
+require_once '../../../helpers/jwt.php';
+require_once '../../../middleware/auth.php';
+require_once '../../../config/db.php';
+
+$method = $_SERVER['REQUEST_METHOD'];
+$input = json_decode(file_get_contents('php://input'), true) ?? [];
+
+switch ($method) {
+    case 'GET': handleGet(); break;
+    case 'POST': handlePost(); break;
+    case 'PUT': handlePut(); break;
+    case 'DELETE': handleDelete(); break;
+    default: error('Method not allowed', 405);
+}
+```
+
+---
+
+## 🔐 Authentication API:
+
+### backend/api/auth/login.php:
+- POST only
+- Validate email (required, valid format) and password (required, min 8 chars)
+- Find user by email using PDO prepared statement
+- Verify password with password_verify()
+- If must_change_password = 1: return token with flag must_change_password: true
+- Generate JWT with: id, email, role, full_name
+- Return: { success: true, token: "...", user: { id, email, role, full_name, must_change_password } }
+
+### backend/api/auth/signup.php:
+- POST only
+- Validate: full_name (min 2 chars), email (valid), password (min 8 chars)
+- Check email not already used
+- Hash password with password_hash($pass, PASSWORD_BCRYPT)
+- Insert user with role: 'user'
+- Generate and return JWT
+- Return: { success: true, token: "...", user: {...} }
+
+### backend/api/auth/force-change-password.php:
+- PUT only, requires auth
+- Validate new_password (min 8 chars) and confirm_password match
+- Hash and update password
+- Set must_change_password = 0
+- Return: { success: true, message: "Password updated" }
+
+---
+
+## 📚 Products API:
+
+### backend/api/products/index.php:
+- GET: fetch all products with filters:
+  - search (name, description)
+  - category_id
+  - min_price, max_price
+  - sort: newest, price_asc, price_desc, popular
+  - page, limit (default 12 per page)
+  - Join with categories table to get category name
+  - Join with reviews to get average rating and count
+  - Return: { success: true, data: { products: [...], total: X, page: X, totalPages: X } }
+
+### backend/api/products/single.php?id=X:
+- GET: single product with category, average rating, review count
+- Return: { success: true, data: { product: {...} } }
+
+---
+
+## 🛒 Cart API (backend/api/cart/index.php):
+- GET: fetch user cart with product details (requires auth)
+- POST: add product to cart, if already exists increment quantity (requires auth)
+- PUT: update quantity (requires auth)
+- DELETE: remove item or clear entire cart (requires auth)
+- All responses: { success: true, data: { items: [...], total: X } }
+
+---
+
+## 📦 Orders API (backend/api/orders/index.php):
+- POST: place order (requires auth):
+  1. Validate cart is not empty
+  2. Validate coupon if provided
+  3. Calculate subtotal, discount, total
+  4. Create order record
+  5. Create order_items records from cart
+  6. Reduce product stock
+  7. Increment coupon used_count if coupon used
+  8. Clear user cart
+  9. Create notification for admin
+  10. Return order details
+- GET: get user's order history (requires auth)
+  Return all orders with items
+
+---
+
+## ⭐ Reviews API (backend/api/reviews/index.php):
+- GET ?product_id=X: get all reviews for a product
+- POST: add review (requires auth, must have purchased product)
+- PUT: edit own review (requires auth)
+
+---
+
+## 💝 Wishlist API (backend/api/wishlist/index.php):
+- GET: get user wishlist with product details (requires auth)
+- POST: add to wishlist (requires auth)
+- DELETE ?product_id=X: remove from wishlist (requires auth)
+
+---
+
+## 🎟️ Coupons API (backend/api/coupons/validate.php):
+- POST: validate coupon code
+  - Check coupon exists and is_active = 1
+  - Check used_count < max_uses
+  - Check not expired
+  - Return: { success: true, data: { discount_percent: 20 } }
+
+---
+
+## 🔔 Notifications API (backend/api/notifications/index.php):
+- GET: get user notifications (requires auth)
+- PUT: mark all as read (requires auth)
+
+---
+
+## 👨‍💼 Admin APIs:
+
+### backend/api/admin/products/index.php:
+- GET: all products (admin only)
+- POST: add product with image upload (admin only)
+  - Use $_FILES for image
+  - Validate: jpg, jpeg, png, webp, max 5MB
+  - Save to uploads/products/ with unique name
+  - Required: name, price, stock
+- PUT ?id=X: update product, handle new image (admin only)
+- DELETE ?id=X: soft delete is_deleted=1, delete image file (admin only)
+
+### backend/api/admin/categories/index.php:
+- GET: all categories with product count (admin only)
+- POST: add category with optional image (admin only)
+- PUT ?id=X: update category (admin only)
+- DELETE ?id=X: delete category (admin only)
+
+### backend/api/admin/users/index.php:
+- GET: all users with order count and total spent (admin only)
+- DELETE ?id=X: soft delete user (admin only)
+
+### backend/api/admin/users/create.php:
+- POST: create user or admin (admin only)
+  - Generate random password: bin2hex(random_bytes(8))
+  - Hash with bcrypt
+  - Set must_change_password = 1
+  - Return generated password in response
+
+### backend/api/admin/orders/index.php:
+- GET: all orders with user info and items (admin only)
+  - Filter by status if provided
+- PUT ?id=X: update order status (admin only)
+  - Create notification for user when status changes
+
+### backend/api/admin/coupons/index.php:
+- GET: all coupons (admin only)
+- POST: create coupon (admin only)
+- PUT ?id=X: update coupon (admin only)
+- DELETE ?id=X: delete coupon (admin only)
+
+### backend/api/admin/analytics/index.php:
+- GET ?type=stats: { totalProducts, totalUsers, totalOrders, totalRevenue }
+- GET ?type=monthly: last 6 months revenue and order count
+- GET ?type=top_products: top 5 products by sales
+- GET ?type=category_revenue: revenue per category
+- GET ?type=recent_orders: last 10 orders
+- GET ?type=recent_users: last 5 users
+
+---
+
+## 🌐 Frontend JavaScript:
+
+### frontend/js/api.js:
+```javascript
+const BASE_URL = 'http://localhost/ecommerce/backend/api';
+
+async function apiRequest(endpoint, options = {}) {
+  const token = localStorage.getItem('luxe_token');
+  const headers = { 'Content-Type': 'application/json', ...options.headers };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+  
+  const res = await fetch(`${BASE_URL}${endpoint}`, { ...options, headers });
+  const data = await res.json();
+  
+  if (!res.ok) throw new Error(data.message || 'Request failed');
+  return data;
+}
+```
+
+### frontend/js/auth.js:
+- login(email, password): POST /auth/login.php, store token and user in localStorage
+- signup(name, email, password): POST /auth/signup.php
+- logout(): clear localStorage, redirect to login
+- getUser(): return parsed user from localStorage
+- isLoggedIn(): return true if token exists
+- isAdmin(): return true if user.role === 'admin'
+- On every protected page load: check token, redirect if missing
+- Force change password: if must_change_password show modal
+
+---
+
+## 🎨 Frontend Pages:
+
+### Color Palette:
+- Primary: Deep Navy #0A1628
+- Accent: Gold #C9A84C
+- Background: #0A1628 (dark mode default)
+- Text: White
+- Cards: #111d35
+- Light mode: white background, navy text
+
+### Typography:
+- Headings: Playfair Display (Google Fonts)
+- Body: Inter (Google Fonts)
+
+### User Navbar (all user pages):
+Logo | Home | Products | Wishlist (badge) | Cart (badge) | Profile (avatar) | Notifications (badge) | Logout
+If not logged in: Logo | Home | Products | Login | Signup
+
+### Admin Navbar (all admin pages):
+Logo | Dashboard | Products | Categories | Users | Orders | Coupons | Notifications | Logout
+NO Profile, NO Cart, NO avatar
+
+### index.html (Home Page):
+- Hero section: big heading, subtext, "Shop the Collection" CTA button
+- Featured Categories: grid of category cards with image and name
+- New Arrivals: grid of latest 8 products
+- Bestsellers: grid of top 8 most purchased products
+- Each product card: image, name, category, price (strikethrough if discount), 
+  star rating, heart wishlist button, Add to Cart button
+
+### products.html (Products Page):
+- Filter sidebar: search, category checkboxes, price range slider, sort dropdown
+- Product grid: responsive 4-3-2-1 columns
+- Pagination
+- Results count: "Showing X of Y products"
+- Each card: image, name, price, rating, wishlist heart, Add to Cart
+
+### product.html (Product Detail):
+- Large image
+- Name, category, price, original price if discounted
+- Stock status
+- Quantity selector
+- Add to Cart button, Add to Wishlist button
+- Description tab
+- Reviews section with star ratings
+- Leave review form (if purchased and not reviewed)
+
+### cart.html (Cart Page - requires login):
+- Cart items list: image, name, price, quantity +/-, remove button
+- Coupon code input
+- Order summary: subtotal, discount, total
+- Shipping address input
+- Payment method: Cash or Card
+- Place Order button
+- After order: success modal with order ID
+
+### wishlist.html (Wishlist - requires login):
+- Grid of wishlisted products
+- Remove from wishlist button
+- Add to cart button
+
+### login.html:
+- Email + password form with show/hide password
+- Inline validation errors
+- Link to signup
+
+### signup.html:
+- Full name, email, password, confirm password
+- Inline validation errors
+- Link to login
+
+### profile.html (requires login):
+- User avatar + name
+- Edit name section with save button
+- Change password section (current, new, confirm)
+- Change profile photo section with preview
+- Order history with status progress bar:
+  Pending → Processing → Shipped → Delivered
+  Color coded: yellow, blue, orange, green
+
+### admin/login.html:
+- Email + password form
+- Separate from user login
+- Redirects to admin/dashboard.html on success
+
+### admin/dashboard.html:
+- Stats cards: Total Products, Users, Orders, Revenue
+- Charts using Chart.js CDN:
+  - Line chart: monthly revenue (last 6 months)
+  - Bar chart: top 5 products
+  - Doughnut chart: revenue by category
+- Recent orders table
+- Recent users table
+
+### admin/products.html:
+- Products table: image, name, category, price, stock, actions
+- Search bar
+- Add Product button → modal with:
+  - Name, Description, Category dropdown, Price, Original Price, Stock, Featured toggle
+  - Image file upload with preview
+- Edit button → pre-filled modal
+- Delete button → confirmation dialog
+- Import from Excel button → upload .xlsx file
+
+### admin/categories.html:
+- Categories table: image, name, description, product count
+- Add Category modal: name, description, image upload
+- Edit and Delete buttons
+
+### admin/users.html:
+- Users table: name, email, role, joined date, orders count, total spent
+- Search bar
+- Add User/Admin button → modal:
+  - Name, Email, Role selector
+  - Auto-generate password
+  - Show generated password after creation
+- Delete button (soft delete)
+
+### admin/orders.html:
+- Orders table: ID, user, items count, total, status, payment, date
+- Status dropdown to change order status
+- Filter by status
+- View order details modal
+
+### admin/coupons.html:
+- Coupons table: code, discount%, max uses, used count, expires, active
+- Add Coupon modal
+- Toggle active/inactive
+- Delete button
+
+---
+
+## 🌙 Dark / Light Mode:
+- Toggle button in navbar (moon/sun icon)
+- CSS variables for all colors
+- Save in localStorage
+- Apply on page load immediately
+
+## 📱 Responsive Design:
+- Mobile: hamburger menu, single column
+- Tablet: 2 columns
+- Desktop: 4 columns
+- CSS media queries only
+
+## 🌍 Multi-language (EN/AR/FR):
+- Language switcher in navbar
+- data-i18n attributes on all text elements
+- frontend/js/i18n.js reads localStorage lang
+- RTL support for Arabic
+
+---
+
+## 🔒 Security:
+- All SQL via PDO prepared statements
+- JWT verification on all protected endpoints
+- File upload validation (type + size)
+- Password hashing with bcrypt
+- Input sanitization
+
+---
+
+## 📋 README.md:
+- Setup instructions for XAMPP
+- How to import schema.sql
+- Default admin credentials
+- Project features list
+- Screenshots placeholder
+
+---
+
+## 🚀 How to Run:
+1. Install XAMPP
+2. Copy project to C:/xampp/htdocs/ecommerce/
+3. Start Apache and MySQL in XAMPP
+4. Open phpMyAdmin: http://localhost/phpmyadmin
+5. Create database: ecommerce_db
+6. Import db/schema.sql
+7. Open: http://localhost/ecommerce/frontend/index.html
+
+Default admin:
+  Email: admin@luxe.com
+  Password: admin123456
+
+---
+
+## 🚀 Generation Order:
+1. db/schema.sql
+2. backend/config/db.php
+3. backend/helpers/jwt.php, response.php, upload.php, cors.php
+4. backend/middleware/auth.php
+5. All backend/api PHP files
+6. frontend/css/style.css and rtl.css
+7. frontend/js/api.js, auth.js, cart.js, wishlist.js, notifications.js, admin.js
+8. All frontend HTML pages
+9. README.md

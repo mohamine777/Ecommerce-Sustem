@@ -1,8 +1,42 @@
 import { Router, type IRouter } from "express";
 import healthRouter from "./health";
+import authRouter from "./auth";
+import profileRouter from "./profile";
+import categoriesRouter from "./categories";
+import productsRouter from "./products";
+import cartRouter from "./cart";
+import ordersRouter from "./orders";
+import reviewsRouter from "./reviews";
+import wishlistRouter from "./wishlist";
+import couponsRouter from "./coupons";
+import notificationsRouter from "./notifications";
+import adminProductsRouter from "./admin/products";
+import adminCategoriesRouter from "./admin/categories";
+import adminUsersRouter from "./admin/users";
+import adminOrdersRouter from "./admin/orders";
+import adminCouponsRouter from "./admin/coupons";
+import adminAnalyticsRouter from "./admin/analytics";
+import uploadRouter from "./upload";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
+router.use(authRouter);
+router.use(profileRouter);
+router.use(categoriesRouter);
+router.use(productsRouter);
+router.use(cartRouter);
+router.use(ordersRouter);
+router.use(reviewsRouter);
+router.use(wishlistRouter);
+router.use(couponsRouter);
+router.use(notificationsRouter);
+router.use(adminProductsRouter);
+router.use(adminCategoriesRouter);
+router.use(adminUsersRouter);
+router.use(adminOrdersRouter);
+router.use(adminCouponsRouter);
+router.use(adminAnalyticsRouter);
+router.use(uploadRouter);
 
 export default router;
