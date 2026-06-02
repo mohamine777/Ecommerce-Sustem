@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, decimal, text, varchar, timestamp, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, serial, integer, decimal, text, varchar, timestamp, pgEnum, index } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
 export const orderStatusEnum = pgEnum("order_status", ["Pending", "Processing", "Shipped", "Delivered", "Cancelled"]);
@@ -17,7 +17,11 @@ export const ordersTable = pgTable("orders", {
   paymentStatus: paymentStatusEnum("payment_status").notNull().default("Pending"),
   shippingAddress: text("shipping_address"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (table) => [
+  index("orders_user_id_idx").on(table.userId),
+  index("orders_status_idx").on(table.status),
+  index("orders_created_at_idx").on(table.createdAt)
+]);
 
 export const orderItemsTable = pgTable("order_items", {
   id: serial("id").primaryKey(),

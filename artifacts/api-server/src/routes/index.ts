@@ -17,6 +17,9 @@ import adminOrdersRouter from "./admin/orders";
 import adminCouponsRouter from "./admin/coupons";
 import adminAnalyticsRouter from "./admin/analytics";
 import uploadRouter from "./upload";
+import avatarRouter from "./avatar";
+import userRouter from "./user";
+import paymentRouter from "./payment";
 
 const router: IRouter = Router();
 
@@ -38,5 +41,8 @@ router.use(adminOrdersRouter);
 router.use(adminCouponsRouter);
 router.use(adminAnalyticsRouter);
 router.use(uploadRouter);
+router.use(avatarRouter);
+router.use(userRouter);
+router.use(paymentRouter);
 
 export default router;

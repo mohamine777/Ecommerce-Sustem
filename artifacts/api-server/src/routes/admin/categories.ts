@@ -16,14 +16,17 @@ router.get("/admin/categories", requireAdmin, async (_req, res): Promise<void> =
     .groupBy(categoriesTable.id)
     .orderBy(asc(categoriesTable.name));
 
-  res.json(rows.map(r => ({
-    id: r.cat.id,
-    name: r.cat.name,
-    description: r.cat.description ?? null,
-    imageUrl: r.cat.imageUrl ?? null,
-    productCount: parseInt(r.productCount, 10),
-    createdAt: r.cat.createdAt,
-  })));
+  res.json(rows.map(r => {
+    console.log("imageUrl from DB:", r.cat.imageUrl);
+    return {
+      id: r.cat.id,
+      name: r.cat.name,
+      description: r.cat.description ?? null,
+      imageUrl: r.cat.imageUrl ?? null,
+      productCount: parseInt(r.productCount, 10),
+      createdAt: r.cat.createdAt,
+    };
+  }));
 });
 
 router.post("/admin/categories", requireAdmin, async (req, res): Promise<void> => {

@@ -7,6 +7,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
+
 export default function Home() {
   const { data: featuredProducts } = useListProducts({ featured: true, limit: 4 });
   const { data: bestsellingProducts } = useListProducts({ sort: "popular", limit: 4 });
@@ -74,21 +84,24 @@ export default function Home() {
         <div className="container">
           <h2 className="font-serif text-3xl font-bold text-center mb-16">Curated Categories</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {categories?.slice(0, 3).map(category => (
-              <Link key={category.id} href={`/products?categoryId=${category.id}`}>
-                <div className="group relative aspect-square overflow-hidden rounded-xl cursor-pointer">
-                  {category.imageUrl ? (
-                    <img src={category.imageUrl} alt={category.name} className="object-cover w-full h-full transition-transform duration-700 group-hover:scale-110" />
-                  ) : (
-                    <div className="w-full h-full bg-muted flex items-center justify-center text-muted-foreground">No image</div>
-                  )}
-                  <div className="absolute inset-0 bg-black/40 group-hover:bg-black/50 transition-colors" />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <h3 className="text-white font-serif text-3xl font-medium tracking-wide">{category.name}</h3>
+            {categories?.slice(0, 3).map(category => {
+              const imgSrc = getImageSrc(category.imageUrl);
+              return (
+                <Link key={category.id} href={`/products?categoryId=${category.id}`}>
+                  <div className="group relative aspect-square overflow-hidden rounded-xl cursor-pointer">
+                    {category.imageUrl ? (
+                      <img src={imgSrc} alt={category.name} className="object-cover w-full h-full transition-transform duration-700 group-hover:scale-110" />
+                    ) : (
+                      <div className="w-full h-full bg-muted flex items-center justify-center text-muted-foreground">No image</div>
+                    )}
+                    <div className="absolute inset-0 bg-black/40 group-hover:bg-black/50 transition-colors" />
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      <h3 className="text-white font-serif text-3xl font-medium tracking-wide">{category.name}</h3>
+                    </div>
                   </div>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         </div>
       </section>

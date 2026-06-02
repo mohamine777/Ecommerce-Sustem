@@ -5,6 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Package, ChevronDown, ChevronUp } from "lucide-react";
 import { useLocation } from "wouter";
 
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
+
 const STATUS_COLORS: Record<string, string> = {
   Pending: "bg-yellow-500/20 text-yellow-500 border-yellow-500/30",
   Processing: "bg-blue-500/20 text-blue-500 border-blue-500/30",
@@ -57,7 +67,7 @@ function OrderRow({ order }: { order: any }) {
             {order.items?.map((item: any) => (
               <div key={item.id} className="flex gap-3 items-center">
                 {item.imageUrl && (
-                  <img src={item.imageUrl} alt={item.name} className="w-10 h-10 rounded object-cover" />
+                  <img src={getImageSrc(item.imageUrl)} alt={item.name} className="w-10 h-10 rounded object-cover" />
                 )}
                 <div className="flex-1">
                   <p className="text-sm font-medium">{item.name}</p>

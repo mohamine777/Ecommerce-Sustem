@@ -6,6 +6,16 @@ import { Product } from "@workspace/api-client-react";
 import { useAuth } from "@/hooks/use-auth";
 import { useLocation } from "wouter";
 
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
+
 interface ProductCardProps {
   product: Product;
   onAddToCart?: (productId: number) => void;
@@ -43,7 +53,7 @@ export function ProductCard({ product, onAddToCart, onAddToWishlist, isWishliste
         <div className="relative aspect-[3/4] overflow-hidden bg-muted">
           {product.imageUrl ? (
             <img
-              src={product.imageUrl}
+              src={getImageSrc(product.imageUrl)}
               alt={product.name}
               className="object-cover w-full h-full transition-transform duration-500 group-hover:scale-105"
             />

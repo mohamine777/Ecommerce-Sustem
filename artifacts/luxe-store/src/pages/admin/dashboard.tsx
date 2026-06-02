@@ -4,6 +4,16 @@ import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGri
 import { Package, Users, ShoppingCart, TrendingUp } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
+
 const STATUS_COLORS: Record<string, string> = {
   Pending: "bg-yellow-500/20 text-yellow-500",
   Processing: "bg-blue-500/20 text-blue-500",
@@ -76,7 +86,7 @@ export default function AdminDashboard() {
                 {(topProducts as any[]).map((p: any, i: number) => (
                   <div key={p.id} className="flex items-center gap-3">
                     <span className="text-2xl font-bold text-primary/40 w-6">#{i + 1}</span>
-                    {p.imageUrl && <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded object-cover" />}
+                    {p.imageUrl && <img src={getImageSrc(p.imageUrl)} alt={p.name} className="w-10 h-10 rounded object-cover" />}
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{p.name}</p>
                       <p className="text-xs text-muted-foreground">{p.totalSold} sold</p>

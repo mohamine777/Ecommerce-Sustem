@@ -9,6 +9,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/use-auth";
 
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
+
 function StarRating({ value, onChange }: { value: number; onChange?: (v: number) => void }) {
   return (
     <div className="flex gap-1">
@@ -130,7 +140,7 @@ export default function ProductDetail() {
           {/* Image */}
           <div className="relative aspect-square rounded-2xl overflow-hidden bg-card">
             {product.imageUrl ? (
-              <img src={product.imageUrl} alt={product.name} className="object-cover w-full h-full" />
+              <img src={getImageSrc(product.imageUrl)} alt={product.name} className="object-cover w-full h-full" />
             ) : (
               <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                 <Package className="h-24 w-24 opacity-20" />

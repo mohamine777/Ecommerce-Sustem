@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { useGetCart, useUpdateCartItem, useRemoveCartItem, useClearCart, usePlaceOrder, useValidateCoupon, getGetCartQueryKey, useListOrders } from "@workspace/api-client-react";
+import { useGetCart, useUpdateCartItem, useRemoveCartItem, useClearCart, usePlaceOrder, useValidateCoupon, getGetCartQueryKey, customFetch } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -8,6 +8,57 @@ import { Trash2, ShoppingBag, Tag, Minus, Plus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useAuth } from "@/hooks/use-auth";
+import { Spinner } from "@/components/ui/spinner";
+
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
+
+const formatCardNumber = (value: string) => {
+  const clean = value.replace(/\D/g, "");
+  const groups = clean.match(/.{1,4}/g);
+  return groups ? groups.slice(0, 4).join(" ") : clean;
+};
+
+const formatExpiryDate = (value: string) => {
+  const clean = value.replace(/\D/g, "");
+  if (clean.length >= 3) {
+    return `${clean.slice(0, 2)}/${clean.slice(2, 4)}`;
+  }
+  return clean;
+};
+
+const getCardType = (cardNumber: string) => {
+  const clean = cardNumber.replace(/\D/g, "");
+  if (clean.startsWith("4")) return "visa";
+  if (/^(5[1-5]|2[2-7])/.test(clean)) return "mastercard";
+  return null;
+};
+
+const CardIcon = ({ type }: { type: "visa" | "mastercard" | null }) => {
+  if (type === "visa") {
+    return (
+      <div className="flex items-center gap-1 bg-blue-50 dark:bg-blue-950/30 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900/50 select-none">
+        <span className="text-[10px] font-bold tracking-wider text-blue-600 dark:text-blue-400">VISA</span>
+      </div>
+    );
+  }
+  if (type === "mastercard") {
+    return (
+      <div className="flex items-center gap-1 bg-orange-50 dark:bg-orange-950/30 px-2 py-0.5 rounded border border-orange-200 dark:border-orange-900/50 select-none">
+        <span className="text-[10px] font-bold tracking-wider text-orange-600 dark:text-orange-400">MASTERCARD</span>
+      </div>
+    );
+  }
+  return null;
+};
 
 export default function Cart() {
   const { data: cart, isLoading } = useGetCart();
@@ -19,6 +70,7 @@ export default function Cart() {
 
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { token } = useAuth();
   const [, setLocation] = useLocation();
 
   const [couponCode, setCouponCode] = useState("");
@@ -26,6 +78,12 @@ export default function Cart() {
   const [shippingAddress, setShippingAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "card">("cash");
   const [checkoutMode, setCheckoutMode] = useState(false);
+
+  const [cardNumber, setCardNumber] = useState("");
+  const [cardholderName, setCardholderName] = useState("");
+  const [expiryDate, setExpiryDate] = useState("");
+  const [cvv, setCvv] = useState("");
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
   const items = (cart as any)?.items ?? [];
   const subtotal = (cart as any)?.total ?? 0;
@@ -75,10 +133,69 @@ export default function Cart() {
     );
   };
 
-  const handleCheckout = () => {
+  const handleCheckout = async () => {
     if (!shippingAddress.trim()) {
       toast({ title: "Please enter a shipping address", variant: "destructive" }); return;
     }
+
+    if (paymentMethod === "card") {
+      const cleanCard = cardNumber.replace(/\s+/g, "");
+      if (cleanCard.length !== 16) {
+        toast({ title: "Invalid Card Number", description: "Card number must be 16 digits", variant: "destructive" });
+        return;
+      }
+      if (!cardholderName.trim()) {
+        toast({ title: "Cardholder Name Required", description: "Please enter the cardholder name", variant: "destructive" });
+        return;
+      }
+      if (!/^\d{2}\/\d{2}$/.test(expiryDate)) {
+        toast({ title: "Invalid Expiry Date", description: "Expiry date must be in MM/YY format", variant: "destructive" });
+        return;
+      }
+      const [monthStr] = expiryDate.split("/");
+      const month = parseInt(monthStr, 10);
+      if (month < 1 || month > 12) {
+        toast({ title: "Invalid Expiry Month", description: "Month must be between 01 and 12", variant: "destructive" });
+        return;
+      }
+      if (cvv.length !== 3 && cvv.length !== 4) {
+        toast({ title: "Invalid CVV", description: "CVV must be 3 or 4 digits", variant: "destructive" });
+        return;
+      }
+
+      setIsProcessingPayment(true);
+      try {
+        const paymentRes = await customFetch<{ success: boolean; message: string }>("/api/payment/card", {
+          method: "POST",
+          body: JSON.stringify({
+            cardNumber: cleanCard,
+            cardholderName,
+            expiryDate,
+            cvv,
+          }),
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+        });
+
+        if (!paymentRes.success) {
+          throw new Error(paymentRes.message || "Payment failed");
+        }
+
+        toast({ title: "Payment Successful", description: paymentRes.message });
+      } catch (err: any) {
+        console.error(err);
+        toast({
+          title: "Payment Failed",
+          description: err.message || "Something went wrong while processing your payment.",
+          variant: "destructive",
+        });
+        setIsProcessingPayment(false);
+        return;
+      }
+    }
+
     placeOrder.mutate(
       { data: { shippingAddress, paymentMethod, couponCode: appliedCoupon?.code } },
       {
@@ -87,7 +204,12 @@ export default function Cart() {
           toast({ title: "Order placed!", description: `Order #${order.id} confirmed.` });
           setLocation("/orders");
         },
-        onError: () => toast({ title: "Could not place order", variant: "destructive" }),
+        onError: () => {
+          toast({ title: "Could not place order", variant: "destructive" });
+        },
+        onSettled: () => {
+          setIsProcessingPayment(false);
+        }
       }
     );
   };
@@ -119,7 +241,7 @@ export default function Cart() {
               <div key={item.id} className="flex gap-4 bg-card p-4 rounded-xl border">
                 <div className="w-20 h-20 rounded-lg overflow-hidden bg-muted flex-shrink-0">
                   {item.imageUrl ? (
-                    <img src={item.imageUrl} alt={item.name} className="object-cover w-full h-full" />
+                    <img src={getImageSrc(item.imageUrl)} alt={item.name} className="object-cover w-full h-full" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-muted-foreground text-xs">No img</div>
                   )}
@@ -190,18 +312,78 @@ export default function Cart() {
                   placeholder="Shipping address..."
                   value={shippingAddress}
                   onChange={e => setShippingAddress(e.target.value)}
+                  disabled={placeOrder.isPending || isProcessingPayment}
                 />
-                <Select value={paymentMethod} onValueChange={v => setPaymentMethod(v as any)}>
+                <Select
+                  value={paymentMethod}
+                  onValueChange={v => setPaymentMethod(v as any)}
+                  disabled={placeOrder.isPending || isProcessingPayment}
+                >
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="cash">Cash on Delivery</SelectItem>
                     <SelectItem value="card">Card</SelectItem>
                   </SelectContent>
                 </Select>
-                <Button className="w-full" onClick={handleCheckout} disabled={placeOrder.isPending}>
-                  {placeOrder.isPending ? "Placing Order..." : "Confirm Order"}
+
+                {paymentMethod === "card" && (
+                  <div className="space-y-3 border-t pt-3 mt-3 animate-in fade-in slide-in-from-top-1 duration-200">
+                    <p className="text-sm font-semibold">Card Details</p>
+                    <div className="relative">
+                      <Input
+                        placeholder="Card Number"
+                        value={cardNumber}
+                        onChange={e => setCardNumber(formatCardNumber(e.target.value))}
+                        maxLength={19}
+                        disabled={placeOrder.isPending || isProcessingPayment}
+                      />
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                        <CardIcon type={getCardType(cardNumber)} />
+                      </div>
+                    </div>
+                    <Input
+                      placeholder="Cardholder Name"
+                      value={cardholderName}
+                      onChange={e => setCardholderName(e.target.value)}
+                      disabled={placeOrder.isPending || isProcessingPayment}
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <Input
+                        placeholder="Expiry Date (MM/YY)"
+                        value={expiryDate}
+                        onChange={e => setExpiryDate(formatExpiryDate(e.target.value))}
+                        maxLength={5}
+                        disabled={placeOrder.isPending || isProcessingPayment}
+                      />
+                      <Input
+                        type="password"
+                        placeholder="CVV"
+                        value={cvv}
+                        onChange={e => setCvv(e.target.value.replace(/\D/g, ""))}
+                        maxLength={4}
+                        disabled={placeOrder.isPending || isProcessingPayment}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <Button
+                  className="w-full relative font-semibold"
+                  onClick={handleCheckout}
+                  disabled={placeOrder.isPending || isProcessingPayment}
+                >
+                  {isProcessingPayment ? (
+                    <>
+                      <Spinner className="h-4 w-4 mr-2 inline animate-spin text-primary-foreground" />
+                      Processing Payment...
+                    </>
+                  ) : placeOrder.isPending ? (
+                    "Placing Order..."
+                  ) : (
+                    "Confirm Order"
+                  )}
                 </Button>
-                <Button variant="ghost" className="w-full" onClick={() => setCheckoutMode(false)}>Cancel</Button>
+                <Button variant="ghost" className="w-full" onClick={() => setCheckoutMode(false)} disabled={placeOrder.isPending || isProcessingPayment}>Cancel</Button>
               </div>
             ) : (
               <Button className="w-full" onClick={() => setCheckoutMode(true)} disabled={items.length === 0}>

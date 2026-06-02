@@ -8,6 +8,16 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
+
 const STATUS_COLORS: Record<string, string> = {
   Pending: "bg-yellow-500/20 text-yellow-500",
   Processing: "bg-blue-500/20 text-blue-500",
@@ -70,7 +80,7 @@ function OrderRow({ order }: { order: any }) {
             <div className="space-y-2 border-t pt-3">
               {order.items.map((item: any) => (
                 <div key={item.id} className="flex gap-3 items-center text-sm">
-                  {item.imageUrl && <img src={item.imageUrl} alt={item.name} className="w-8 h-8 rounded object-cover flex-shrink-0" />}
+                  {item.imageUrl && <img src={getImageSrc(item.imageUrl)} alt={item.name} className="w-8 h-8 rounded object-cover flex-shrink-0" />}
                   <span className="flex-1">{item.name}</span>
                   <span className="text-muted-foreground">{item.quantity}× ${item.price.toFixed(2)}</span>
                   <span className="font-medium">${(item.price * item.quantity).toFixed(2)}</span>

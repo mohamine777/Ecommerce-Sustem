@@ -11,6 +11,17 @@ import { Badge } from "@/components/ui/badge";
 import { Plus, Pencil, Trash2, X, Package, Download } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/use-auth";
+
+function getImageSrc(url?: string | null): string {
+  if (!url) return "";
+  if (url.startsWith("http")) return url;
+  if (url.startsWith("/uploads/")) {
+    const baseUrl = import.meta.env.VITE_API_URL?.replace("/api", "") || "";
+    return `${baseUrl}${url}`;
+  }
+  return url;
+}
 
 type ProductForm = {
   name: string; description: string; price: string; originalPrice: string;
@@ -20,6 +31,7 @@ type ProductForm = {
 const emptyForm = (): ProductForm => ({ name: "", description: "", price: "", originalPrice: "", stock: "0", imageUrl: "", categoryId: "", isFeatured: false });
 
 export default function AdminProducts() {
+  const { token } = useAuth();
   const { data: products, isLoading } = useAdminListProducts();
   const { data: categories } = useAdminListCategories();
   const createProduct = useAdminCreateProduct();
@@ -62,7 +74,13 @@ export default function AdminProducts() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch("/api/admin/upload", { method: "POST", body: formData });
+      const res = await fetch("/api/admin/upload", { 
+        method: "POST", 
+        body: formData,
+        headers: {
+          Authorization: `Bearer ${token}`
+        }
+      });
       if (!res.ok) throw new Error("Upload failed");
       const { url } = await res.json() as { url: string };
       setForm(f => ({ ...f, imageUrl: url }));
@@ -243,7 +261,7 @@ export default function AdminProducts() {
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         {p.imageUrl ? (
-                          <img src={p.imageUrl} alt={p.name} className="w-10 h-10 rounded object-cover" />
+                          <img src={getImageSrc(p.imageUrl)} alt={p.name} className="w-10 h-10 rounded object-cover" />
                         ) : (
                           <div className="w-10 h-10 bg-muted rounded flex items-center justify-center"><Package className="h-4 w-4 text-muted-foreground" /></div>
                         )}
